@@ -6,6 +6,8 @@
     <title>Laporan Penjualan - Aplikasi Kasir</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -763,7 +765,7 @@
                     </div>
                     <div class="detail-row">
                         <strong>Pelanggan:</strong>
-                        <span>${sale.NamaPelanggan || 'Guest'}</span>
+                        <span>${sale.NamaPelanggan || 'UMUM'}</span>
                     </div>
                     <div class="detail-row">
                         <strong>Total:</strong>
@@ -814,7 +816,7 @@
         function exportToExcel() {
             let csv = 'ID,Tanggal,Pelanggan,Total\n';
             filteredSales.forEach(sale => {
-                csv += `${sale.PenjualanID},${sale.TanggalPenjualan},${sale.NamaPelanggan || 'Guest'},${sale.TotalHarga}\n`;
+                csv += `${sale.PenjualanID},${sale.TanggalPenjualan},${sale.NamaPelanggan || 'UMUM'},${sale.TotalHarga}\n`;
             });
 
             const blob = new Blob([csv], { type: 'text/csv' });
@@ -826,7 +828,92 @@
         }
 
         function exportToPDF() {
-            alert('Fitur export PDF akan segera tersedia!');
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Title
+            doc.setFontSize(18);
+            doc.setFont(undefined, 'bold');
+            doc.text('LAPORAN PENJUALAN', 105, 15, { align: 'center' });
+            
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'normal');
+            doc.text('Aplikasi Kasir UMKM', 105, 22, { align: 'center' });
+
+            // Date Range
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            doc.setFontSize(10);
+            doc.text(`Periode: ${formatDate(startDate)} - ${formatDate(endDate)}`, 14, 32);
+
+            // Summary
+            const total = filteredSales.reduce((sum, s) => sum + parseFloat(s.TotalHarga), 0);
+            const count = filteredSales.length;
+            const average = count > 0 ? total / count : 0;
+
+            doc.setFontSize(10);
+            doc.text(`Total Transaksi: ${count}`, 14, 40);
+            doc.text(`Total Penjualan: Rp ${formatNumber(total)}`, 14, 46);
+            doc.text(`Rata-rata: Rp ${formatNumber(average)}`, 14, 52);
+
+            // Table Data
+            const tableData = filteredSales.map((sale, index) => [
+                index + 1,
+                `#${sale.PenjualanID}`,
+                formatDate(sale.TanggalPenjualan),
+                sale.NamaPelanggan || 'UMUM',
+                `Rp ${formatNumber(sale.TotalHarga)}`
+            ]);
+
+            // Generate Table
+            doc.autoTable({
+                head: [['No', 'ID', 'Tanggal', 'Pelanggan', 'Total']],
+                body: tableData,
+                startY: 58,
+                theme: 'grid',
+                headStyles: {
+                    fillColor: [102, 126, 234],
+                    textColor: 255,
+                    fontStyle: 'bold',
+                    halign: 'center'
+                },
+                styles: {
+                    fontSize: 9,
+                    cellPadding: 5
+                },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 15 },
+                    1: { halign: 'center', cellWidth: 20 },
+                    2: { halign: 'center', cellWidth: 40 },
+                    3: { halign: 'left', cellWidth: 65 },
+                    4: { halign: 'right', cellWidth: 50 }
+                },
+                alternateRowStyles: {
+                    fillColor: [245, 247, 250]
+                }
+            });
+
+            // Footer
+            const pageCount = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= pageCount; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.text(
+                    `Halaman ${i} dari ${pageCount}`,
+                    doc.internal.pageSize.width / 2,
+                    doc.internal.pageSize.height - 10,
+                    { align: 'center' }
+                );
+                doc.text(
+                    `Dicetak: ${new Date().toLocaleString('id-ID')}`,
+                    14,
+                    doc.internal.pageSize.height - 10
+                );
+            }
+
+            // Save PDF
+            const fileName = `Laporan_Penjualan_${new Date().toISOString().split('T')[0]}.pdf`;
+            doc.save(fileName);
         }
 
         // Helpers
